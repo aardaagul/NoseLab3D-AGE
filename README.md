@@ -1,7 +1,7 @@
 # NoseLab 3D · Takım AGE
 
-> **Marmara Bölgesi Yapay Zekâ Hackathonu (Pro Sicht)** · Takım **AGE** (Arda · Suat · Batuhan)  
-> Sunum ve yapay zekâ modelleri teknik rehberi: [docs/AGE_Sunum_ve_Teknik_Ozet.md](docs/AGE_Sunum_ve_Teknik_Ozet.md)
+> **Marmara Bölgesi Yapay Zekâ Hackathonu (Pro Sicht)** · Takım **AGE** (Muhammed Arda Gül · Batuhan Elitok · Hüseyin Suat Aydın)  
+> Teknik Proje Raporu (PDF): [docs/Proje_Raporu.pdf](docs/Proje_Raporu.pdf) · Sunum ve yapay zekâ modelleri teknik rehberi: [docs/AGE_Sunum_ve_Teknik_Ozet.md](docs/AGE_Sunum_ve_Teknik_Ozet.md)
 
 Ön, sağ 45° ve sol 45° fotoğraflarından, isteğe bağlı profil/alt/arka çekimler veya baş döndürme videosundan RTX 4060 CUDA üzerinde dokulu 3B kafa üretir. FLAME 2023 Open geometrisi, Pixel3DMM yüz normalleri ve UV karşılıklarıyla MoGe-2 derinliğini birleştirir; saf fotoğraf kanıtına dayalı 10-modlu C²-pürüzsüz asimetrik burun motoru (sıfır yapay kemer halüsinasyonu) ve mevcut kıyafet rengiyle boyun/büst tamamlama içerir. Tarayıcıda 12 burun aracı, dokuz kamera, yan yana görünüm ve sürüklenebilir perde, ölçümler, fark haritası, manuel kontrast dengeleyici, çoklu stüdyo arka plan seçici, altı açılı PNG pafta, orijinal GLB ve düzenleme JSON’u bulunur.
 
