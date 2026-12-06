@@ -1,0 +1,155 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "manifest",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "job_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "backend_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "model_url": {
+      "type": "string",
+      "minLength": 1
+    },
+    "topology_id": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "coordinate_system": {
+      "const": "Y_UP_Z_FORWARD_METERS"
+    },
+    "scale": {
+      "type": "object",
+      "properties": {
+        "meters_per_unit": {
+          "const": 1
+        },
+        "method": {
+          "type": "string",
+          "minLength": 1
+        },
+        "absolute_verified": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "meters_per_unit",
+        "method",
+        "absolute_verified"
+      ],
+      "additionalProperties": false
+    },
+    "regions_url": {
+      "type": "string",
+      "minLength": 1
+    },
+    "quality_warnings": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "timings_ms": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "number",
+        "minimum": 0
+      }
+    },
+    "synthetic": {
+      "type": "boolean"
+    },
+    "mesh_node": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "mesh_primitive": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "coverage": {
+      "type": "object"
+    },
+    "landmarks": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        },
+        "minItems": 3,
+        "maxItems": 3
+      }
+    },
+    "landmark_indices": {
+      "type": "object",
+      "additionalProperties": { "type": "integer", "minimum": 0 }
+    },
+    "fit_device": { "enum": ["cpu", "cuda"] },
+    "pixel3dmm_used": { "type": "boolean" },
+    "video_fusion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["used", "candidate_frames", "frames_used", "selected_yaws_deg", "contribution"],
+      "properties": {
+        "used": { "type": "boolean" },
+        "candidate_frames": { "type": "integer", "minimum": 0, "maximum": 40 },
+        "frames_used": { "type": "integer", "minimum": 0, "maximum": 5 },
+        "selected_yaws_deg": { "type": "array", "items": { "type": "number" } },
+        "contribution": { "type": "array", "items": { "enum": ["geometry", "nose_profile", "texture"] } }
+      }
+    },
+    "camera_poses": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "framing": {
+      "type": "object",
+      "properties": {
+        "target": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "distance_m": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": [
+        "target",
+        "distance_m"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schema_version",
+    "job_id",
+    "backend_id",
+    "model_url",
+    "topology_id",
+    "coordinate_system",
+    "scale",
+    "regions_url",
+    "quality_warnings",
+    "timings_ms",
+    "synthetic",
+    "mesh_node",
+    "mesh_primitive"
+  ],
+  "additionalProperties": false
+}

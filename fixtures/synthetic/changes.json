@@ -1,0 +1,18 @@
+{
+  "schema_version": "1.0",
+  "topology_id": "sha256:b260528ec2e73b0e83e0aa2c09e985ef34a39169be2615994bd64b71f3fd0255",
+  "applied": {
+    "dorsal_hump": 0,
+    "tip_projection": 0,
+    "tip_rotation": 0,
+    "tip_width": 0,
+    "alar_base_width": 0,
+    "bridge_width": 0,
+    "radix_height": 0,
+    "nose_length": 0,
+    "columella": 0,
+    "alar_flare": 0,
+    "straightening": 0,
+    "supratip_break": 0
+  }
+}

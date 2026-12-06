@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0",
+  "job_id": "synthetic-fixture",
+  "backend_id": "synthetic-only",
+  "model_url": "synthetic.glb",
+  "topology_id": "sha256:b260528ec2e73b0e83e0aa2c09e985ef34a39169be2615994bd64b71f3fd0255",
+  "coordinate_system": "Y_UP_Z_FORWARD_METERS",
+  "scale": {
+    "meters_per_unit": 1,
+    "method": "synthetic_nominal",
+    "absolute_verified": false
+  },
+  "regions_url": "regions.json",
+  "quality_warnings": [
+    "SYNTHETIC TEST ONLY \u2014 not a human face or clinical model"
+  ],
+  "timings_ms": {},
+  "synthetic": true,
+  "mesh_node": 0,
+  "mesh_primitive": 0,
+  "framing": {
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "distance_m": 0.3
+  }
+}

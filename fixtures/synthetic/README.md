@@ -1,0 +1,2 @@
+# Synthetic fixture — not a face
+Original generated textured octahedron with 24 seam-split vertices, embedded 2×2 PNG, draft tool masks, nominal scale. It proves file transport and editor integration only, not nose anatomy, registration, realistic deformation or real-data performance. Display SENTETİK TEST visibly. Regenerate with `python scripts/make_synthetic.py`. Never use as a real-mode fallback. Relative artifact paths are fixture-local; backend should generate actual job URLs for API responses.

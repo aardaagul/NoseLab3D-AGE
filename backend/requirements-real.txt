@@ -1,0 +1,5 @@
+-r requirements.txt
+mediapipe==0.10.21
+opencv-contrib-python==4.11.0.86
+scipy==1.17.1
+xatlas==0.0.11
