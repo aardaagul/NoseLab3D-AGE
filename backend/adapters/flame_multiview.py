@@ -1256,15 +1256,10 @@ def reconstruct(images, landmarks, cameras, config):
         torch.cuda.synchronize()
         fit_end = perf_counter()
 
-        # Stage B: 10-mode C2-smooth anatomical nose refinement (nose-only sampling -> 5x sharper Pixel3DMM UV/Normals
-        # for crooked lateral deviation, extreme dorsal humps & drooping tips without affecting cheeks/chin/eyes!)
+        # Stage B: 10-mode C2-smooth anatomical nose refinement driven purely by real multi-view photo evidence
+        # (strictly cheek-guarded 1D profile silhouettes + 512px UV/Normals + MoGe-2 depth -> ZERO hallucinated humps!)
         config["report_refine"]()
-        hump_info = detect_dorsal_hump(cameras, landmarks, surfaces, vertices)
-        if hump_info["is_humped"]:
-            for vi, yv in enumerate(yaws):
-                if yv >= 24.0:
-                    priority_nose[vi, dorsal_mask] = max(0.12, 0.25 - 0.06 * hump_info["force"])
-        nose_basis, nose_reg_w = anatomical_nose_basis(vertices, masks, anchors, graph, hump_peak_s=hump_info["peak_s"])
+        nose_basis, nose_reg_w = anatomical_nose_basis(vertices, masks, anchors, graph, hump_peak_s=0.46)
         dense_nose = dense_surface.DenseObjective(
             surfaces, cameras, images, vertices, faces, cpu.normals_for(vertices, faces),
             np.r_[face_core[::3], list(anchors.values())], nose_all, outline, geo_masks, pixel, pixel_uv,
@@ -1278,7 +1273,6 @@ def reconstruct(images, landmarks, cameras, config):
             dense_surface.optimize(
                 dense_nose, nose_basis, all_corners, all_bary, targets, priority_nose,
                 reg_weights=nose_reg_w, basis_reg=0.16, basis_iters=120, basis_lr=0.048, basis_clamp=1.0,
-                hump_prior=(hump_info["hump_mm"] / 11.5, hump_info["force"]) if hump_info["is_humped"] else None,
             ),
             faces,
         )

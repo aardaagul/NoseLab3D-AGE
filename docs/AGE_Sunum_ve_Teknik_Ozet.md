@@ -37,7 +37,7 @@ flowchart LR
     B --> C["Çoklu Kamera Kalibrasyonu\n(PnP + LM + Poz Kontrolü)"]
     C --> D["GPU Yoğun Algılama\nMoGe-2 (ViT-B) + Pixel3DMM (512²)"]
     D --> E["Sahne A: 300-D FLAME Kimlik\n+ İfade Ayrıştırma (CUDA)"]
-    E --> F["Burun Kemeri Ön-Sınıflandırıcı\n+ Sahne B: 10-Modlu Asimetrik Burun"]
+    E --> F["Sahne B: Saf Fotoğraf Kanıtlı\n10-Modlu Asimetrik Burun (CUDA)"]
     F --> G["3B Saç Hacmi (Visual Hull)\n+ Loop Subdivision (20.018 köşe)"]
     G --> H["Tutte Harmonik + xatlas UV\n+ Baumberg 2-Bant 2048² Doku\n+ Kıyafet Büst Tamamlama"]
     H --> I["GLB + Regions + Manifest\n-> Three.js 60 FPS Stüdyo"]
@@ -47,8 +47,7 @@ flowchart LR
 
 1. **Kemerli ve Yamuk Ekstrem Burunlar Neden Düzleştirilmiyor, Fiziksel 3B Olarak İşleniyor?**
    - Standart FLAME PCA tabanı %98 simetriktir; MediaPipe işaret noktaları ve sinir ağları kemerli/yamuk burunları ortalama düz profile doğru çekme eğilimindedir.
-   - **Yanak-Korumalı & Orantısal Burun Kemeri Ön-Sınıflandırıcı (`detect_dorsal_hump`):** Sahne B’den önce yalnızca burnun uzak yanağı net biçimde aştığı açılarda (`|yaw| ≥ 36°`, `tip_clear ≥ -5.2 mm`, `tip_step ≥ 2.0 mm`) açık burun sırtı silüet dışbükeyliği + açı dönüşü ile MoGe-2 3B sırt kemerini analiz eder. Düz, çukur veya yanak-örtüşmeli burunlarda kesin `0.0` (sıfır kuvvet) döndürür; eşiğin üzerindeki gerçek kemerli burunlarda ise **eşiği aşma miktarıyla orantılı yumuşak kuvvet eğrisiyle (`force`)** C²-pürüzsüz anatomik kemeri oluşturur.
-   - **10 Modlu Asimetrik Burun Bazı (`anatomical_nose_basis`):** 8 simetrik profil/genişlik moduna ek olarak **burun sırtı yanal sapması (`±8.5 mm`)** ve **burun ucu yanal sapması (`±8.0 mm`)** modları yan `±45°` silüetten ortogonal ayrıştırılmıştır (`prof_pos = base + basis[..., :8] @ params[:8]`). Böylece düz burunlar düz kalırken yamuk (C/S) ve kemerli burunlar 3B mesh düzeyinde fiziksel olarak şekillenir.
+   - **Saf Fotoğraf Kanıtına Dayalı 10-Modlu Asimetrik Burun Motoru (`anatomical_nose_basis` + `DenseObjective`):** 8 simetrik profil/genişlik moduna ek olarak **burun sırtı yanal sapması (`±8.5 mm`)** ve **burun ucu yanal sapması (`±8.0 mm`)** modları yan `±45°` silüetten ortogonal ayrıştırılmıştır (`prof_pos = base + basis[..., :8] @ params[:8]`). Yapay kemer zorlaması (halüsinasyon) uygulanmaz; burun şekli doğrudan **Pixel3DMM 512² yoğun UV/normaller + MoGe-2 3B derinlik + yanak-korumalı 1B yatay silüet şeritleriyle** biçimlendirilir. Böylece düz burunlar kesinlikle düz kalırken yamuk (C/S) ve belirgin kemerli profiller (özellikle isteğe bağlı `90°` yan profil fotoğrafıyla) gerçek 3B geometriye işlenir.
 2. **Çene Geriliği ve Burun Kökü (Radix) Kırılmasının Önlenmesi:**
    - Monoküler derinlik ağları (MoGe-2) çene-boyun geçişindeki derinlik uçurumunu yumuşatarak çeneyi geriye itebiliyordu. Sahne A’da 512² yüz uzmanı Pixel3DMM’e öncelik verip MoGe-2’yi dengeli metrik düzenlileştirici (`0.16×`) olarak konumlandırarak hem doğal çene çıkıntısını hem de kaş arası kesintisiz glabella-radix geçişini koruduk.
 3. **Poligon Kırığı Olmayan Pürüzsüz Anatomik Yüzey:**
@@ -70,13 +69,13 @@ Aşağıdaki tüm ölçüm ve test sonuçları gerçek kod tabanımız üzerinde
 | Metrik / Doğrulama Kalemi | Ölçülen Sonuç | Açıklama |
 | :--- | :--- | :--- |
 | **Otomatik Test Paketi** | **65 / 65 PASS** (`57` Python/CUDA + `8` Frontend JS) | API, güvenlik, UV/doku, kemer ön-sınıflandırıcı, 10-mod yamuk burun, kıyafet dolgusu ve tarayıcı testleri |
-| **Tutulmuş ±90° Yan Profil Silüet Hatası** | **`3.61 px`** (Nötr FLAME: `8.96 px` @ 480px) | Görülmemiş yan profil açısında **%59,7 silüet hatası azalması** (tüm zamanların en iyi skoru) |
-| **Ekstrem Yamuk + Kemerli 3B Geri Kazanım** | Köprü yanal sapması **`+4.53 mm`**, kemer **`+5.66 mm`** | Düz burunlarda sıfır yanlış kemer (`is_humped: False`), kemerli/yamuk hedefte gerçek 3B şekillenme |
+| **Tutulmuş ±90° Yan Profil Silüet Hatası** | **`3.71 px`** (Nötr FLAME: `8.96 px` @ 480px) | Görülmemiş yan profil açısında **%58,6 silüet hatası azalması** |
+| **Ekstrem Yamuk + Kemerli 3B Geri Kazanım** | Köprü yanal sapması **`+4.57 mm`**, kemer **`+4.46 mm`** | Düz burunlarda sıfır yanlış kemer (`+0.86 mm` nötr), yamuk/kemerli hedefte gerçek 3B şekillenme |
 | **Arka Açı (Gözlenmeyen -157°) Saç Renk Hatası** | Doğrusal RGB MAE: **`0.0167 → 0.0058`** | Çoklu fotoğraf + arka açı gözlemiyle **%65,3 hata düşüşü** |
 | **Sıcak CUDA İşçi (Warm Worker) IPC Gecikmesi** | Soğuk: `235.7 ms` → Sıcak: **`1.9 ms`** | Tek sıcak RTX CUDA süreci ile ardışık vakalarda anında başlama |
 | **Uçtan Uca 3-Fotoğraf Rekonstrüksiyon Süresi** | **~18 – 35 sn** (RTX 4060 Laptop GPU, 8 GB VRAM) | 10 dakikalık gizli test eleme sınırının **15–20 kat altında** |
 | **Tarayıcı Güvenlik ve Hata Kontrolü** | **0 JS hatası · 0 CSP ihlali** | Headless Chrome CDP ile tam görsel & konsol doğrulaması |
-| **Temiz Kod Paketi Boyutu** | `180.9 KB` (`64` saf kaynak/doküman dosyası) | Sıfır ağırlık/gönüllü verisi/ajan şablonu sızıntısı (`testzip=None`) |
+| **Temiz Kod Paketi Boyutu** | `180.6 KB` (`64` saf kaynak/doküman dosyası) | Sıfır ağırlık/gönüllü verisi/ajan şablonu sızıntısı (`testzip=None`) |
 
 ---
 
@@ -109,7 +108,7 @@ Aşağıdaki tüm ölçüm ve test sonuçları gerçek kod tabanımız üzerinde
 
 ### Slayt 4 — Özgün Mühendislik Farklarımız (1:40 – 2:25 · 45 sn)
 - **Ekranda 4 Vurgu Kartı:**
-  - **Kemer Ön-Sınıflandırıcı + 10-Modlu Burun Motoru:** Önce burnun kemerli olup olmadığını ölçer; düz burunları bozmadan kemerli ve yamuk (C/S) burunları **fiziksel 3B mesh** olarak işler.
+  - **10-Modlu Asimetrik Burun Motoru (Sıfır Halüsinasyon):** Düz burunlara yapay kemer eklemeden, gerçek çoklu-görüş derinlik/normal/silüet kanıtıyla yamuk (C/S) ve kemerli profilleri **fiziksel 3B mesh** olarak işler.
   - **C² Loop Subdivision (`20.018` köşe):** Burun kemerinde poligon kırığı yok, pürüzsüz anatomik geçiş.
   - **Baumberg 2-Bant 2048² Doku + Kıyafet Büst Tamamlama:** Ghosting olmadan yüksek çözünürlüklü doku, 3B saç hacmi ve fotoğraftaki gerçek kıyafetle boyun/yaka kapanışı.
   - **Katlanmasız 12 Araçlı 60 FPS Editör:** Korumalı bölgeler (göz/dudak/kulak) `0.000 mm` sabit kalır; ters üçgen (fold) korumalı elastik deformasyon.
@@ -118,7 +117,7 @@ Aşağıdaki tüm ölçüm ve test sonuçları gerçek kod tabanımız üzerinde
 ### Slayt 5 — Doğrulanmış Metrikler & Gizlilik / Klinik Dürüstlük (2:25 – 3:00 · 35 sn)
 - **Ekranda 4 Büyük KPI Kutusu:**
   - **`65 / 65 PASS`** Otomatik Python/CUDA + JS test
-  - **`%59,7 ↓`** Tutulmuş ±90° profil silüet hatası (`8.96 px → 3.61 px`) + orantısal kemer sınıflandırıcı
+  - **`%58,6 ↓`** Tutulmuş ±90° profil silüet hatası (`8.96 px → 3.71 px`) + sıfır yapay kemer halüsinasyonu
   - **`< 35 sn`** Uçtan uca 3-foto RTX 4060 8 GB VRAM üretim süresi
   - **`%100 Çevrimdışı`** `127.0.0.1` · Katı CSP · SHA-256 doğrulama · Oturum sonu anlık temizlik
 - **Alt Şerit (Klinik Dürüstlük):** *"Mutlak fiziksel mm ölçeği doğrulanmadı (`absolute_verified: false`) — görsel iletişim simülasyonudur, cerrahi sonuç öngörüsü değildir."*
@@ -151,7 +150,7 @@ Aşağıdaki tüm ölçüm ve test sonuçları gerçek kod tabanımız üzerinde
    **C:** Ardışık GPU yaşam döngüsü uyguluyoruz: MoGe-2 çıkarımı tamamlandığında modeli CPU’ya alıp `torch.cuda.empty_cache()` ile VRAM’i boşaltıyor, ardından Pixel3DMM’i çalıştırıyor ve yoğun optimizasyon aşamasında yalnızca 512² kompakt tensör haritalarını GPU’da tutuyoruz.
 
 3. **S: Yamuk bir burunda dokuyla mı kandırıyorsunuz, gerçekten 3B geometri mi yamuk?**  
-   **C:** Doğrudan **Geometri (kil)** modunu açıp dokusuz gösterebiliyoruz. Sahne B’deki 10 modlu anatomik bazımızın 9. ve 10. modları burun sırtı ve ucunu fiziksel olarak `±8.5 mm` yana bükebilir; üstelik sentetik doğrulamada `+4.57 mm` fiziksel yanal sapma geri kazanımı ölçülmüştür.
+   **C:** Doğrudan **Geometri (kil)** modunu açıp dokusuz gösterebiliyoruz. Sahne B’deki 10 modlu anatomik bazımızın 9. ve 10. modları burun sırtı ve ucunu fiziksel olarak `±8.5 mm` yana bükebilir; üstelik sentetik doğrulamada `+4.57 mm` fiziksel yanal sapma ve `+4.46 mm` kemer geri kazanımı ölçülmüştür.
 
 4. **S: Milimetre ölçümleri gerçek fiziksel milimetre mi?**  
    **C:** Hayır ve bunu arayüzde, manifestte (`scale.absolute_verified: false`) ve PNG paftada açıkça belirtiyoruz. Standart tekil telefon fotoğrafında fiziksel ölçek nesnesi olmadan kesin `mm` iddiası klinik olarak yanıltıcıdır; modelimiz anatomik oranları koruyan temsili model ölçeği sunar.

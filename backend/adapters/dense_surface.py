@@ -440,7 +440,7 @@ class DenseObjective:
 
 
 def optimize(objective, shape, corners, bary, targets, priority, nose=None, neighbors=None, fixed=None,
-             nose_weight=None, *, reg_weights=None, basis_reg=0.16, basis_iters=75, basis_lr=0.042, basis_clamp=3.0, hump_prior=None):
+             nose_weight=None, *, reg_weights=None, basis_reg=0.16, basis_iters=75, basis_lr=0.042, basis_clamp=3.0):
     base = objective.base
     corners_t = torch.as_tensor(corners.astype(np.int64), device="cuda")
     bary_t = tensor(bary)
@@ -452,10 +452,7 @@ def optimize(objective, shape, corners, bary, targets, priority, nose=None, neig
 
     if nose is None:
         basis = tensor(shape)
-        init_p = torch.zeros(basis.shape[-1], device="cuda")
-        if hump_prior is not None and basis.shape[-1] >= 3:
-            init_p[2] = float(hump_prior[0]) * 0.55
-        params = init_p.requires_grad_()
+        params = torch.zeros(basis.shape[-1], device="cuda", requires_grad=True)
         reg_t = None if reg_weights is None else tensor(reg_weights)
 
         def build():
@@ -463,12 +460,6 @@ def optimize(objective, shape, corners, bary, targets, priority, nose=None, neig
 
         def regularize():
             sq = params.square() if reg_t is None else params.square() * reg_t
-            if hump_prior is not None and len(params) >= 3:
-                h_target, h_weight = float(hump_prior[0]), float(hump_prior[1])
-                eff_p = params.clone()
-                eff_p[2] = 0.0
-                sq = eff_p.square() if reg_t is None else eff_p.square() * reg_t
-                return sq.mean() * basis_reg + h_weight * (params[2] - h_target).square()
             return sq.mean() * basis_reg
 
         iterations, lr, clamp_lim = basis_iters, basis_lr, basis_clamp

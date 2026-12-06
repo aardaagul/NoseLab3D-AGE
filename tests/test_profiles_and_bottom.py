@@ -288,6 +288,12 @@ class ProfilesBottomAndCleanSkinTests(unittest.TestCase):
                 proposal = template + sign * basis[..., mode_idx]
                 checked = flame.stable_flame(template, proposal, faces)
                 np.testing.assert_allclose(checked, proposal, atol=1e-6)
+        # Mode 5 (tip rotation) stays 0.000 mm on protected regions, moves tip cleanly, and stays fold-free at ±1.0!
+        self.assertEqual(float(np.abs(basis[protected, :, 4]).max()), 0.0)
+        self.assertGreater(float(np.linalg.norm(basis[3564, :, 4])), 0.005)
+        for sign in (-1.0, 1.0):
+            proposal = template + sign * basis[..., 4]
+            np.testing.assert_allclose(flame.stable_flame(template, proposal, faces), proposal, atol=1e-6)
 
     def test_detect_dorsal_hump_separates_straight_from_convex_and_stays_fold_free(self):
         import types, torch
