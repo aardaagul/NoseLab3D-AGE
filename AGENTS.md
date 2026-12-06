@@ -1,9 +1,0 @@
-# NoseLab 3D — agent rules
-Read `START_HERE.md`, `TASKS.md`, and `shared/README.md` first. Read only the relevant skill and numbered `docs/plan/` sections. Do NOT load the whole master plan for routine tasks; it remains the reference and official rules supersede it. Official PDF is not bundled. Resolve contradictions with the team.
-
-- P0 first: real three-view personalized textured editable 3D, six controls, six cameras, compare, undo/reset, original GLB + edit JSON. No P1 until P0 verified. Deadline: 2026-12-06 12:30 TRT freeze; 13:00 recording delivery (from supplied plan, verify with organizers).
-- Arda: API/integration, texture/GLB. Suat: reconstruction/cameras/CPU/GPU. Batuhan: frontend/deformation/compare. QA shared. Only modify assigned files. Shared contracts require team agreement.
-- Use local-only runtime. Volunteer photos, derivatives, GLBs, screenshots, logs and identity-bearing paths must never enter agents, Git, cloud, or remote services. Keep real data OUTSIDE the agent workspace, inaccessible to agents. `.gitignore` is not an access boundary. Humans run consented real tests locally and share anonymous metrics only.
-- No fake reconstruction, progress, timing or PASS. Synthetic fixture is visibly synthetic and not real mode. No paid closed 3D API. Check code and weight licenses independently. No downloads unless public, permitted and needed; record sources/checksums.
-- Work in small tested increments. Avoid full-repo rewrites and unrelated refactors. Prefer CPU path while GPU spike is timeboxed. Keep one heavy worker. Offline runtime; no CDN. Windows first, localhost only.
-- Each task: update TASKS status; report changed files, exact test commands, actual results, open risks, next step. No source/parameter changes after official freeze. Do not commit/push without team permission.

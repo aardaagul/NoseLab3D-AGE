@@ -76,7 +76,7 @@ Aşağıdaki tüm ölçüm ve test sonuçları gerçek kod tabanımız üzerinde
 | **Sıcak CUDA İşçi (Warm Worker) IPC Gecikmesi** | Soğuk: `235.7 ms` → Sıcak: **`1.9 ms`** | Tek sıcak RTX CUDA süreci ile ardışık vakalarda anında başlama |
 | **Uçtan Uca 3-Fotoğraf Rekonstrüksiyon Süresi** | **~18 – 35 sn** (RTX 4060 Laptop GPU, 8 GB VRAM) | 10 dakikalık gizli test eleme sınırının **15–20 kat altında** |
 | **Tarayıcı Güvenlik ve Hata Kontrolü** | **0 JS hatası · 0 CSP ihlali** | Headless Chrome CDP ile tam görsel & konsol doğrulaması |
-| **Temiz Kod Paketi Boyutu** | `285.2 KB` (`90` saf kaynak/doküman dosyası) | Sıfır ağırlık/gönüllü verisi sızıntısı (`testzip=None`) |
+| **Temiz Kod Paketi Boyutu** | `180.9 KB` (`64` saf kaynak/doküman dosyası) | Sıfır ağırlık/gönüllü verisi/ajan şablonu sızıntısı (`testzip=None`) |
 
 ---
 

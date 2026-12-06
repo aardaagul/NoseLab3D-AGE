@@ -90,4 +90,4 @@ Servisi kapatınca fotoğraf ve model verileri işlem belleğinden çıkar. `.\.
 
 API sağlığı `/api/health`, şeması `/openapi.json` yolundadır. API fotoğraf ve çıktıları işlem belleğinde tutar. İndirilen kopyalar yerel ve ekip denetimindeki bir konumda saklanır.
 
-Adaptör bağlantısını [backend/app/README.md](backend/app/README.md), paket lisanslarını [docs/licenses.md](docs/licenses.md) ve uygulama durumunu [TASKS.md](TASKS.md) gösterir.
+Adaptör bağlantısını [backend/app/README.md](backend/app/README.md), paket lisanslarını [docs/licenses.md](docs/licenses.md), mimari karar kayıtlarını [DECISIONS.md](DECISIONS.md) ve sunum/yapay zekâ özetini [docs/AGE_Sunum_ve_Teknik_Ozet.md](docs/AGE_Sunum_ve_Teknik_Ozet.md) gösterir.

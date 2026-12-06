@@ -30,6 +30,12 @@ class StarterTests(unittest.TestCase):
         self.assertTrue(self.m['synthetic']); self.assertFalse(self.m['scale']['absolute_verified']); self.assertEqual(self.m['timings_ms'],{}); self.assertEqual(set(self.c['applied']),set(self.tools)); self.assertTrue(all(x==0 for x in self.c['applied'].values()))
         self.assertEqual(sum(tool["tier"] == "base" for tool in self.tools.values()), 6)
         self.assertEqual(sum(tool["tier"] == "extra" for tool in self.tools.values()), 6)
-    def test_skill_and_doc_layout(self):
-        self.assertEqual(len(list((ROOT/'.agents/skills').glob('*/SKILL.md'))),8); self.assertEqual(len(list((ROOT/'.claude/skills').glob('*/SKILL.md'))),8); self.assertEqual(len(list((ROOT/'docs/plan').glob('*.md'))),16)
+    def test_project_layout(self):
+        required = (
+            "backend/app/main.py", "backend/adapters/flame_multiview.py", "backend/adapters/dense_surface.py",
+            "frontend/index.html", "frontend/src/app.js", "frontend/src/viewer.js",
+            "shared/tools.json", "docs/licenses.md", "docs/AGE_Sunum_ve_Teknik_Ozet.md", "README.md",
+        )
+        for rel in required:
+            self.assertTrue((ROOT / rel).is_file(), f"Missing required project file: {rel}")
 if __name__=='__main__': unittest.main()
