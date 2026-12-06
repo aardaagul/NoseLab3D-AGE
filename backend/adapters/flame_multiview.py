@@ -900,6 +900,101 @@ def anatomical_nose_basis(vertices, masks, anchors, graph, *, hump_peak_s=0.46):
     return basis, np.array(reg_scales, dtype=np.float32)
 
 
+def refine_chin_projection(vertices, faces, masks, anchors, graph, cameras, surfaces):
+    """Multi-view consensus chin silhouette correction: eliminates MoGe-2 chin recession with 0.000 mm nose/lip motion."""
+    v = vertices.astype(np.float64)
+    face_idx = np.asarray(masks["face"], dtype=np.int64)
+    mid_x = float(v[anchors[0], 0])
+    mid = np.flatnonzero((np.abs(v[:, 0] - mid_x) < 0.005) & (v[:, 2] > 0.0))
+    ulip_y = float(v[anchors[0], 1])
+    llip_c = mid[(v[mid, 1] < ulip_y - 0.006) & (v[mid, 1] > ulip_y - 0.024)]
+    chin_c = mid[(v[mid, 1] < ulip_y - 0.024) & (v[mid, 1] > ulip_y - 0.068)]
+    face_mid = np.intersect1d(mid, face_idx)
+    if not (len(llip_c) and len(chin_c) and len(face_mid)):
+        return vertices
+    llip_v = int(llip_c[np.argmax(v[llip_c, 2])])
+    pog_v = int(chin_c[np.argmax(v[chin_c, 2])])
+    men_v = int(face_mid[np.argmin(v[face_mid, 1])])
+
+    mean_z = float(v[:, 2].mean())
+    dzs = []
+    for slot, cam in cameras.items():
+        surf = surfaces.get(slot)
+        if surf is None or not surf.has_relief:
+            continue
+        if abs(camera_yaw(cam, mean_z)) < 28.0:
+            continue
+        px_all, _ = projection(vertices, cam)
+        sign_x = 1.0 if float(px_all[3564, 0]) > float(np.median(px_all[:, 0])) else -1.0
+        x0, y0, cw, ch = (int(round(z)) for z in surf.crop)
+        fg_in = surf.fg_mask[y0:y0 + ch, x0:x0 + cw] > 0.58
+        yy = float(px_all[pog_v, 1])
+        band = np.abs(px_all[:, 1] - yy) <= 2.5
+        if not band.any():
+            continue
+        mesh_x = sign_x * float((sign_x * px_all[band, 0]).max())
+        r0 = int(np.clip(round(yy - 2) - y0, 0, ch - 1))
+        r1 = int(np.clip(round(yy + 3) - y0, r0 + 1, ch))
+        row_xs = []
+        for rr in range(r0, r1):
+            row = fg_in[rr]
+            if row.any():
+                row_xs.append(float(x0 + (cw - 1 - int(np.argmax(row[::-1])) if sign_x > 0 else int(np.argmax(row)))))
+        if not row_xs:
+            continue
+        recess_px = sign_x * (float(np.median(row_xs)) - mesh_x)
+        _, jac = projection(vertices[pog_v:pog_v + 1], cam)
+        dx_dz = sign_x * float(jac[0, 0, 2])
+        if dx_dz > 50.0:
+            dzs.append(recess_px / dx_dz * 1000.0)
+
+    # Strict multi-view unanimous consensus: move chin forward ONLY when >=2 oblique views confirm genuine recession!
+    if len(dzs) < 2 or not all(d > 0.5 for d in dzs):
+        return vertices
+    shift_m = min(float(np.mean(dzs)) * 0.85, 5.5) / 1000.0
+    if shift_m < 0.0005:
+        return vertices
+
+    locked = np.unique(np.concatenate([
+        masks[k] for k in ("nose", "lips", "eye_region", "left_eyeball", "right_eyeball", "forehead", "scalp", "left_ear", "right_ear")
+    ]))
+    p_ll, p_pog, p_men = v[llip_v], v[pog_v], v[men_v]
+    chin_seed = np.flatnonzero(
+        (v[:, 1] < p_ll[1] - 0.004) & (v[:, 1] > p_men[1] - 0.024)
+        & (v[:, 2] > p_pog[2] - 0.075) & (np.abs(v[:, 0] - p_pog[0]) < 0.056)
+    )
+    editable = np.zeros(len(v), dtype=bool)
+    editable[chin_seed] = True
+    editable[locked] = False
+    edit_idx = np.flatnonzero(editable)
+    if not len(edit_idx):
+        return vertices
+    edge_dist = dijkstra(graph, indices=np.flatnonzero(~editable), min_only=True)
+    t_b = np.clip(edge_dist / 0.014, 0.0, 1.0)
+    boundary = t_b * t_b * (3.0 - 2.0 * t_b)
+    dx = np.abs(v[:, 0] - p_pog[0])
+    dy_pog = v[:, 1] - p_pog[1]
+    below_lip = np.clip((p_ll[1] - 0.005 - v[:, 1]) / 0.016, 0.0, 1.0)
+    below_lip = below_lip * below_lip * (3.0 - 2.0 * below_lip)
+    w = (np.exp(-0.5 * (dx / 0.034) ** 2 - 0.5 * (dy_pog / 0.022) ** 2) * below_lip * boundary).astype(np.float64)
+    w[~editable] = 0.0
+    nbr = graph[edit_idx].copy()
+    nbr.data = 1.0 / np.maximum(nbr.data, 0.0004)
+    deg = np.maximum(np.asarray(nbr.sum(axis=1)).ravel(), 1e-6)
+    for _ in range(9):
+        nxt = w.copy()
+        nxt[edit_idx] = 0.50 * w[edit_idx] + 0.50 * ((nbr @ w) / deg)
+        nxt[~editable] = 0.0
+        w = nxt
+    peak = float(w.max())
+    if peak < 1e-6:
+        return vertices
+    w /= peak
+    proposal = vertices.copy()
+    proposal[:, 2] += (w * shift_m).astype(vertices.dtype)
+    return stable_flame(vertices, proposal, faces)
+
+
 def inflate_hair_volume(vertices, faces, labels, graph, cameras, texture_semantics, geo_masks):
     """Multi-view visual-hull 3D scalp hair volume inflation (zero movement on face, nose, ears, and neck!)."""
     has_hair = any(
@@ -1276,6 +1371,7 @@ def reconstruct(images, landmarks, cameras, config):
             ),
             faces,
         )
+        vertices = refine_chin_projection(vertices, faces, masks, anchors, graph, cameras, surfaces)
         del dense_nose, surfaces
         torch.cuda.synchronize()
         refine_end = perf_counter()

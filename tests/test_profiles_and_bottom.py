@@ -345,3 +345,36 @@ class ProfilesBottomAndCleanSkinTests(unittest.TestCase):
             self.assertEqual(float(np.abs(b[protected, :, 2]).max()), 0.0)
             prop = template + 0.65 * b[..., 2]
             np.testing.assert_allclose(flame.stable_flame(template, prop, faces), prop, atol=1e-6)
+
+    def test_refine_chin_projection_advances_recessed_chin_with_zero_nose_motion(self):
+        import types
+        template, faces, masks, *_, anchors, graph = flame.assets()
+        cams, surfs = {}, {}
+        for slot, deg in (("right45", -44.0), ("left45", 44.0)):
+            rad = np.radians(deg)
+            c, s = np.cos(rad), np.sin(rad)
+            R = np.diag([1.0, -1.0, -1.0]) @ np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]], dtype=np.float64)
+            cam = {"slot": slot, "K": flame.intrinsics(480, 480, 720.0), "R": R,
+                   "t": np.array([0.0, 0.0, 0.52]) - R @ template.mean(axis=0), "convention": "opencv_world_to_camera"}
+            cams[slot] = cam
+            px, _ = flame.projection(template, cam)
+            sign_x = 1.0 if deg < 0 else -1.0
+            fg = np.zeros((480, 480), dtype=np.float32)
+            # Synthesize a silhouette protruding +8 px forward of template chin on BOTH oblique views
+            for yy in range(280, 430):
+                band = np.abs(px[:, 1] - yy) <= 2.5
+                if band.any():
+                    mx = float((sign_x * px[band, 0]).max()) * sign_x
+                    ex = int(np.clip(round(mx + sign_x * 8.0), 10, 470))
+                    if sign_x > 0:
+                        fg[yy, 120:ex] = 1.0
+                    else:
+                        fg[yy, ex:360] = 1.0
+            surfs[slot] = types.SimpleNamespace(fg_mask=fg, crop=(0.0, 0.0, 480.0, 480.0), has_relief=True)
+        out = flame.refine_chin_projection(template, faces, masks, anchors, graph, cams, surfs)
+        # Nose, lips, eyes & ears MUST stay strictly 0.000 mm fixed!
+        locked = np.unique(np.concatenate([masks[k] for k in ("nose", "lips", "eye_region", "left_ear", "right_ear")]))
+        self.assertEqual(float(np.abs(out[locked] - template[locked]).max()), 0.0)
+        # Chin pogonion moves smoothly forward (+Z > 1.5 mm) and stays fold-free!
+        self.assertGreater(float((out[:, 2] - template[:, 2]).max()), 0.0015)
+        np.testing.assert_allclose(flame.stable_flame(template, out, faces), out, atol=1e-6)

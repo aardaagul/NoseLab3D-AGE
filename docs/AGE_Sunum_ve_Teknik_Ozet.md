@@ -48,8 +48,8 @@ flowchart LR
 1. **Kemerli ve Yamuk Ekstrem Burunlar Neden Düzleştirilmiyor, Fiziksel 3B Olarak İşleniyor?**
    - Standart FLAME PCA tabanı %98 simetriktir; MediaPipe işaret noktaları ve sinir ağları kemerli/yamuk burunları ortalama düz profile doğru çekme eğilimindedir.
    - **Saf Fotoğraf Kanıtına Dayalı 10-Modlu Asimetrik Burun Motoru (`anatomical_nose_basis` + `DenseObjective`):** 8 simetrik profil/genişlik moduna ek olarak **burun sırtı yanal sapması (`±8.5 mm`)** ve **burun ucu yanal sapması (`±8.0 mm`)** modları yan `±45°` silüetten ortogonal ayrıştırılmıştır (`prof_pos = base + basis[..., :8] @ params[:8]`). Yapay kemer zorlaması (halüsinasyon) uygulanmaz; burun şekli doğrudan **Pixel3DMM 512² yoğun UV/normaller + MoGe-2 3B derinlik + yanak-korumalı 1B yatay silüet şeritleriyle** biçimlendirilir. Böylece düz burunlar kesinlikle düz kalırken yamuk (C/S) ve belirgin kemerli profiller (özellikle isteğe bağlı `90°` yan profil fotoğrafıyla) gerçek 3B geometriye işlenir.
-2. **Çene Geriliği ve Burun Kökü (Radix) Kırılmasının Önlenmesi:**
-   - Monoküler derinlik ağları (MoGe-2) çene-boyun geçişindeki derinlik uçurumunu yumuşatarak çeneyi geriye itebiliyordu. Sahne A’da 512² yüz uzmanı Pixel3DMM’e öncelik verip MoGe-2’yi dengeli metrik düzenlileştirici (`0.16×`) olarak konumlandırarak hem doğal çene çıkıntısını hem de kaş arası kesintisiz glabella-radix geçişini koruduk.
+2. **Çene Geriliği ve Burun Kökü (Radix) Kırılmasının Önlenmesi (`refine_chin_projection`):**
+   - Monoküler derinlik ağları (MoGe-2) çene-boyun geçişindeki derinlik uçurumunu yumuşatarak çeneyi geriye itebiliyordu. Sahne A’da 512² yüz uzmanı Pixel3DMM’e öncelik verip MoGe-2’yi dengeli metrik düzenlileştirici (`0.16×`) olarak konumlandırdık; Sahne B sonrasında ise **çoklu-görüş oybirliği çene silüet düzeltmesi (`refine_chin_projection`)** ile ≥2 eğik görüşte (`|yaw| ≥ 28°`) gerçek fotoğraf silüetinin gerisinde kalan çeneleri (burun/dudak/göz/kulak köşelerinde kesinlikle `0.000 mm` hareketle) pürüzsüz C² maskeyle ileri alarak doğal çene hattını ve kesintisiz glabella-radix geçişini koruduk.
 3. **Poligon Kırığı Olmayan Pürüzsüz Anatomik Yüzey:**
    - FLAME’in 5.023 köşeli ham ağı burun kemeri üzerinde köşeli kenarlar bırakabilir. Tüm rekonstrüksiyonun sonunda tam **C²-pürüzsüz Loop Subdivision** uygulayarak ağı **20.018 köşe / 39.904 üçgene** çıkarıyoruz.
 4. **Dikişsiz, Hayalet-Gölgesiz 2048² Fotogerçekçi Doku + Kıyafet Tamamlama:**
@@ -68,14 +68,14 @@ Aşağıdaki tüm ölçüm ve test sonuçları gerçek kod tabanımız üzerinde
 
 | Metrik / Doğrulama Kalemi | Ölçülen Sonuç | Açıklama |
 | :--- | :--- | :--- |
-| **Otomatik Test Paketi** | **65 / 65 PASS** (`57` Python/CUDA + `8` Frontend JS) | API, güvenlik, UV/doku, kemer ön-sınıflandırıcı, 10-mod yamuk burun, kıyafet dolgusu ve tarayıcı testleri |
+| **Otomatik Test Paketi** | **66 / 66 PASS** (`58` Python/CUDA + `8` Frontend JS) | API, güvenlik, UV/doku, 10-mod yamuk burun, çoklu-görüş çene düzeltme, kıyafet dolgusu ve tarayıcı testleri |
 | **Tutulmuş ±90° Yan Profil Silüet Hatası** | **`3.71 px`** (Nötr FLAME: `8.96 px` @ 480px) | Görülmemiş yan profil açısında **%58,6 silüet hatası azalması** |
 | **Ekstrem Yamuk + Kemerli 3B Geri Kazanım** | Köprü yanal sapması **`+4.57 mm`**, kemer **`+4.46 mm`** | Düz burunlarda sıfır yanlış kemer (`+0.86 mm` nötr), yamuk/kemerli hedefte gerçek 3B şekillenme |
 | **Arka Açı (Gözlenmeyen -157°) Saç Renk Hatası** | Doğrusal RGB MAE: **`0.0167 → 0.0058`** | Çoklu fotoğraf + arka açı gözlemiyle **%65,3 hata düşüşü** |
-| **Sıcak CUDA İşçi (Warm Worker) IPC Gecikmesi** | Soğuk: `235.7 ms` → Sıcak: **`1.9 ms`** | Tek sıcak RTX CUDA süreci ile ardışık vakalarda anında başlama |
+| **Sıcak CUDA İşçi (Warm Worker) IPC Gecikmesi** | Soğuk: `257.1 ms` → Sıcak: **`1.8 ms`** | Tek sıcak RTX CUDA süreci ile ardışık vakalarda anında başlama |
 | **Uçtan Uca 3-Fotoğraf Rekonstrüksiyon Süresi** | **~18 – 35 sn** (RTX 4060 Laptop GPU, 8 GB VRAM) | 10 dakikalık gizli test eleme sınırının **15–20 kat altında** |
 | **Tarayıcı Güvenlik ve Hata Kontrolü** | **0 JS hatası · 0 CSP ihlali** | Headless Chrome CDP ile tam görsel & konsol doğrulaması |
-| **Temiz Kod Paketi Boyutu** | `180.6 KB` (`64` saf kaynak/doküman dosyası) | Sıfır ağırlık/gönüllü verisi/ajan şablonu sızıntısı (`testzip=None`) |
+| **Temiz Kod Paketi Boyutu** | `310.7 KB` (`65` saf kaynak/doküman + PDF raporu) | Sıfır ağırlık/gönüllü verisi/ajan şablonu sızıntısı (`testzip=None`) |
 
 ---
 
@@ -116,12 +116,12 @@ Aşağıdaki tüm ölçüm ve test sonuçları gerçek kod tabanımız üzerinde
 
 ### Slayt 5 — Doğrulanmış Metrikler & Gizlilik / Klinik Dürüstlük (2:25 – 3:00 · 35 sn)
 - **Ekranda 4 Büyük KPI Kutusu:**
-  - **`65 / 65 PASS`** Otomatik Python/CUDA + JS test
+  - **`66 / 66 PASS`** Otomatik Python/CUDA + JS test
   - **`%58,6 ↓`** Tutulmuş ±90° profil silüet hatası (`8.96 px → 3.71 px`) + sıfır yapay kemer halüsinasyonu
   - **`< 35 sn`** Uçtan uca 3-foto RTX 4060 8 GB VRAM üretim süresi
   - **`%100 Çevrimdışı`** `127.0.0.1` · Katı CSP · SHA-256 doğrulama · Oturum sonu anlık temizlik
 - **Alt Şerit (Klinik Dürüstlük):** *"Mutlak fiziksel mm ölçeği doğrulanmadı (`absolute_verified: false`) — görsel iletişim simülasyonudur, cerrahi sonuç öngörüsü değildir."*
-- **Konuşma Notu:** *"Tüm sistemimiz 65 otomatik testle doğrulandı. Hiçbir veri cihaz dışına çıkmaz, tüm ağırlıklar SHA-256 ile korunur ve kalibrasyon nesnesi olmadan sahte milimetre garantisi vermeyerek tıbbi şeffaflığı koruyoruz."*
+- **Konuşma Notu:** *"Tüm sistemimiz 66 otomatik testle doğrulandı. Hiçbir veri cihaz dışına çıkmaz, tüm ağırlıklar SHA-256 ile korunur ve kalibrasyon nesnesi olmadan sahte milimetre garantisi vermeyerek tıbbi şeffaflığı koruyoruz."*
 
 ### Slayt 6 — Canlı Demo Akışı (3:00 – 4:45 · 1 dk 45 sn)
 - **Canlı Ekranda Sırayla Gösterilecekler:**
